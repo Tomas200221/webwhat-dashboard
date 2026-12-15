@@ -2,8 +2,10 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { carregarTudo } from '@/lib/dados'
 import { NOME_TIPO } from '@/lib/tipos'
-import { dataPt } from '@/lib/formato'
+import { dataPt, euro } from '@/lib/formato'
 import Estado from '@/components/Estado'
+import IconeTipo from '@/components/IconeTipo'
+import { IcoVoltar } from '@/components/Icones'
 import EditarDocumento from './EditarDocumento'
 
 export const metadata = { title: 'Documento' }
@@ -12,22 +14,32 @@ export default async function Documento({ params }: { params: { id: string } }) 
   const { documentos, clientes, projetos } = await carregarTudo()
   const doc = documentos.find((d) => d.id === params.id)
   if (!doc) notFound()
-  const extracao = doc.extracao as { metodo?: string; avisos?: string[] } | null
+  const extracao = doc.extracao as { metodo?: string } | null
+  const quem = doc.tipo === 'despesa' ? doc.fornecedor : clientes.find((c) => c.id === doc.cliente_id)?.nome
 
   return (
     <>
-      <div className="cabecalho">
+      <div className="cabecalho entra">
         <div>
-          <p><Link href="/documentos">← Documentos</Link></p>
-          <h1 style={{ marginTop: 8 }}>{NOME_TIPO[doc.tipo]} {doc.numero ?? ''}</h1>
-          <p>
-            {dataPt(doc.data)} · <Estado doc={doc} />
-            {doc.pago_em ? ` · pago a ${dataPt(doc.pago_em)}` : ''}
-            {extracao?.metodo ? ` · lido ${extracao.metodo === 'ia' ? 'com IA' : extracao.metodo === 'texto' ? 'automaticamente' : 'à mão'}` : ''}
-          </p>
+          <Link href="/documentos" className="voltar"><IcoVoltar />Documentos</Link>
+          <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+            <IconeTipo tipo={doc.tipo} />
+            <div>
+              <h1>{NOME_TIPO[doc.tipo]} {doc.numero ?? ''}</h1>
+              <p>{quem ?? 'Sem cliente'} · {dataPt(doc.data)}</p>
+            </div>
+          </div>
+        </div>
+        <div className="acoes">
+          <Estado doc={doc} />
+          <span className="pill escuro">{euro(doc.a_receber)}</span>
+          {doc.pago_em && <span className="pill verde">pago a {dataPt(doc.pago_em)}</span>}
+          {extracao?.metodo && <span className="pill">lido {extracao.metodo === 'ia' ? 'com IA' : extracao.metodo === 'texto' ? 'automaticamente' : 'à mão'}</span>}
         </div>
       </div>
-      <EditarDocumento doc={doc} clientes={clientes} projetos={projetos} />
+      <div className="entra" style={{ ['--i' as string]: 1 } as React.CSSProperties}>
+        <EditarDocumento doc={doc} clientes={clientes} projetos={projetos} />
+      </div>
     </>
   )
 }

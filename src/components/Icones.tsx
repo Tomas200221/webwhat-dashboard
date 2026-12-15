@@ -32,3 +32,30 @@ export const IcoSair = (p: P) => (
 export const IcoRecolher = (p: P) => (
   <svg {...base} {...p}><rect x="3.5" y="4" width="17" height="16" rx="3" /><path d="M9.5 4v16M15.5 10l-2 2 2 2" /></svg>
 )
+export const IcoTendencia = (p: P) => (
+  <svg {...base} {...p}><path d="M3.5 16.5l5.5-5.5 4 4 7.5-7.5" /><path d="M15 7.5h5.5V13" /></svg>
+)
+export const IcoAmpulheta = (p: P) => (
+  <svg {...base} {...p}><path d="M6.5 3.5h11M6.5 20.5h11M7.5 3.5c0 4.5 4.5 5.5 4.5 8.5s-4.5 4-4.5 8.5M16.5 3.5c0 4.5-4.5 5.5-4.5 8.5s4.5 4 4.5 8.5" /></svg>
+)
+export const IcoRenovar = (p: P) => (
+  <svg {...base} {...p}><path d="M20 11.5A8 8 0 006.3 6.3L4 8.5M4 12.5a8 8 0 0013.7 5.2L20 15.5" /><path d="M4 4v4.5h4.5M20 20v-4.5h-4.5" /></svg>
+)
+export const IcoImposto = (p: P) => (
+  <svg {...base} {...p}><path d="M4 9.5L12 4l8 5.5M5.5 10v7M10 10v7M14 10v7M18.5 10v7M3.5 20h17" /></svg>
+)
+export const IcoAviso = (p: P) => (
+  <svg {...base} {...p}><path d="M12 4l9 15.5H3L12 4z" /><path d="M12 10v4M12 17h.01" /></svg>
+)
+export const IcoCheck = (p: P) => (
+  <svg {...base} {...p}><circle cx="12" cy="12" r="8.5" /><path d="M8.5 12.2l2.4 2.4 4.6-4.8" /></svg>
+)
+export const IcoSeta = (p: P) => (
+  <svg {...base} {...p}><path d="M9 6l6 6-6 6" /></svg>
+)
+export const IcoMais = (p: P) => (
+  <svg {...base} {...p}><path d="M12 5v14M5 12h14" /></svg>
+)
+export const IcoVoltar = (p: P) => (
+  <svg {...base} {...p}><path d="M15 6l-6 6 6 6" /></svg>
+)

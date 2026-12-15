@@ -3,11 +3,25 @@ import { carregarTudo } from '@/lib/dados'
 import { calcular } from '@/lib/metricas'
 import { dataPt, diasAte, euro } from '@/lib/formato'
 import { NOME_TIPO } from '@/lib/tipos'
-import GraficoMensal from '@/components/GraficoMensal'
+import GraficoArea from '@/components/GraficoArea'
+import Numero from '@/components/Numero'
+import Anel from '@/components/Anel'
+import Spark from '@/components/Spark'
 import MudarEstado from '@/components/MudarEstado'
 import { emAtraso } from '@/components/Estado'
+import { iniciais } from '@/components/iniciais'
+import {
+  IcoAmpulheta, IcoAviso, IcoCarregar, IcoCheck, IcoDespesas, IcoImposto, IcoOrcamentos, IcoProjetos, IcoReceber, IcoRenovar, IcoSeta, IcoTendencia,
+} from '@/components/Icones'
 
-export const metadata = { title: 'Painel' }
+export const metadata = { title: 'Visão geral' }
+
+function saudacao() {
+  const h = Number(new Intl.DateTimeFormat('pt-PT', { hour: 'numeric', hour12: false, timeZone: 'Europe/Lisbon' }).format(new Date()))
+  return h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite'
+}
+
+const acumular = (l: number[]) => l.reduce<number[]>((acc, v) => [...acc, (acc.at(-1) ?? 0) + v], [])
 
 export default async function Painel({ searchParams }: { searchParams: { ano?: string } }) {
   const { documentos, projetos, clientes } = await carregarTudo()
@@ -20,13 +34,14 @@ export default async function Painel({ searchParams }: { searchParams: { ano?: s
   if (!documentos.length && !projetos.length) {
     return (
       <>
-        <div className="cabecalho">
+        <div className="cabecalho entra">
           <div>
-            <h1>Painel</h1>
-            <p>Ainda não há nada carregado.</p>
+            <p>{saudacao()}, Tomás</p>
+            <h1>Visão geral</h1>
           </div>
         </div>
-        <div className="vazio-grande">
+        <div className="vazio-grande entra" style={{ ['--i' as string]: 1 }}>
+          <span className="chip-ico verde" style={{ width: 60, height: 60, borderRadius: 20 }}><IcoCarregar /></span>
           <strong style={{ fontSize: 20 }}>Começa por carregar as tuas notas de pagamento e orçamentos</strong>
           <p>Arrasta os PDFs para a página de carregamento. Os valores, o cliente e as datas são lidos sozinhos — só confirmas e guardas.</p>
           <Link href="/documentos/carregar" className="btn btn-principal">Carregar documentos</Link>
@@ -36,264 +51,297 @@ export default async function Painel({ searchParams }: { searchParams: { ano?: s
   }
 
   const variacao = m.faturadoAnoAnterior > 0 ? (m.faturado - m.faturadoAnoAnterior) / m.faturadoAnoAnterior : null
+  const totalCobrar = m.recebido + m.porReceber
+  const pctRecebido = totalCobrar > 0 ? m.recebido / totalCobrar : 0
+  const sparkFat = acumular(m.meses.map((x) => x.pago + x.pendente))
+  const sparkDesp = acumular(m.meses.map((x) => x.despesas))
+  const sparkRes = sparkFat.map((v, i) => Math.max(0, v - sparkDesp[i]))
+  const maxTrim = Math.max(1, ...m.trimestres.map((t) => t.ivaLiq - t.ivaDed))
+  const taxa = m.taxaAceitacao
+  let i = 0
+  const proximo = () => ({ ['--i' as string]: i++ }) as React.CSSProperties
 
   return (
     <>
-      <div className="cabecalho">
+      <div className="cabecalho entra" style={proximo()}>
         <div>
-          <h1>Painel {ano}</h1>
-          <p>Valores sem IVA, salvo indicação.</p>
+          <p>{saudacao()}, Tomás</p>
+          <h1>Visão geral {ano}</h1>
         </div>
         <div className="acoes">
           {anos.length > 1 && (
-            <nav className="chips" aria-label="Ano">
+            <nav className="segmentos" aria-label="Ano">
               {anos.map((a) => (
-                <Link key={a} href={a === anoAtual ? '/' : `/?ano=${a}`} className="chip" aria-current={a === ano ? 'true' : undefined}>
-                  {a}
-                </Link>
+                <Link key={a} href={a === anoAtual ? '/' : `/?ano=${a}`} aria-current={a === ano ? 'true' : undefined}>{a}</Link>
               ))}
             </nav>
           )}
-          <Link href="/documentos/carregar" className="btn btn-principal">Carregar documentos</Link>
+          <Link href="/documentos/carregar" className="btn btn-principal"><IcoCarregar />Carregar</Link>
         </div>
       </div>
 
       {m.avisos.length > 0 && (
-        <div className="alerta alerta-aviso" style={{ marginBottom: 24 }} role="status">
-          <strong>A ver</strong>
-          <ul>{m.avisos.map((a) => <li key={a}>{a}</li>)}</ul>
+        <div className="avisos entra" style={proximo()} role="status">
+          <span className="chip-ico ocre" style={{ background: '#f6dfb3' }}><IcoAviso /></span>
+          <div>
+            <strong>A ver</strong>
+            <ul>{m.avisos.map((a) => <li key={a}>{a}</li>)}</ul>
+          </div>
         </div>
       )}
 
-      <section className="destaque" aria-labelledby="faturado">
-        <div>
-          <div className="rotulo" id="faturado">Faturado em {ano}</div>
-          <div className="grande">{euro(m.faturado)}</div>
-          <p className="delta">
-            {variacao === null ? (
-              <>Sem faturação em {ano - 1} para comparar.</>
-            ) : (
-              <>
-                <b className={variacao >= 0 ? 'sobe' : 'desce'}>{variacao >= 0 ? '+' : ''}{(variacao * 100).toFixed(0)}%</b> face a {ano - 1} ({euro(m.faturadoAnoAnterior)})
-              </>
-            )}
-          </p>
-        </div>
-        <GraficoMensal meses={m.meses} />
-      </section>
-
-      <div className="regua">
-        <div>
-          <div className="rotulo">Recebido</div>
-          <div className="medio" style={{ color: 'var(--verde-texto)' }}>{euro(m.recebido)}</div>
-          <div className="sub">entrou na conta em {ano}</div>
-        </div>
-        <div>
-          <div className="rotulo">Por receber</div>
-          <div className="medio" style={{ color: m.porReceber ? 'var(--ocre)' : undefined }}>{euro(m.porReceber)}</div>
-          <div className="sub">
-            {m.porReceberQtd} documento(s){m.atrasados ? <> · <span style={{ color: 'var(--vermelho)' }}>{m.atrasados} em atraso</span></> : null}
+      <div className="bento">
+        {/* ── Destaque ── */}
+        <section className="cartao hero s8 entra" style={proximo()} aria-labelledby="t-faturado">
+          <div className="hero-topo">
+            <div>
+              <div className="rotulo" id="t-faturado">Faturado em {ano} · sem IVA</div>
+              <div className="gigante"><Numero valor={m.faturado} /></div>
+              <div className="delta-pill">
+                {variacao === null ? (
+                  <>Primeiro ano com faturação registada</>
+                ) : (
+                  <><b className={variacao >= 0 ? 'sobe' : 'desce'}>{variacao >= 0 ? '↑' : '↓'} {Math.abs(variacao * 100).toFixed(0)}%</b> face a {ano - 1}</>
+                )}
+              </div>
+            </div>
           </div>
-        </div>
-        <div>
-          <div className="rotulo">Despesas</div>
-          <div className="medio">{euro(m.despesas)}</div>
-          <div className="sub">alojamento, domínios, ferramentas…</div>
-        </div>
-        <div>
-          <div className="rotulo">Resultado</div>
-          <div className="medio">{euro(m.resultado)}</div>
-          <div className="sub">faturado − despesas</div>
-        </div>
-      </div>
+          <GraficoArea meses={m.meses} />
+        </section>
 
-      <div className="regua" style={{ marginTop: 0, borderTop: 0 }}>
-        <div>
-          <div className="rotulo">Por faturar</div>
-          <div className="medio">{euro(m.porFaturar)}</div>
-          <div className="sub">resto dos projetos em curso</div>
+        <div className="coluna s4">
+          <section className="cartao cartao-recebido entra" style={proximo()}>
+            <div className="anel-wrap">
+              <Anel pct={pctRecebido} tamanho={92} espessura={10} fundo="#d9ecca" i={2}>
+                <Numero valor={pctRecebido * 100} formato="pct" />
+              </Anel>
+              <div style={{ minWidth: 0 }}>
+                <div className="rotulo">Recebido</div>
+                <div className="grande" style={{ color: 'var(--verde-texto)', marginTop: 6 }}><Numero valor={m.recebido} atraso={150} /></div>
+                <div className="sub" style={{ marginTop: 6 }}>já entrou na conta</div>
+              </div>
+            </div>
+          </section>
+
+          <Link href="/documentos?estado=pendente" className="cartao cartao-receber entra" style={proximo()}>
+            <div className="kpi-topo">
+              <span className="chip-ico ocre"><IcoAmpulheta /></span>
+              <div className="rotulo">Por receber</div>
+              <span style={{ marginLeft: 'auto', color: 'var(--tinta-3)' }}><IcoSeta /></span>
+            </div>
+            <div className="grande" style={{ color: 'var(--ocre)', marginTop: 16 }}><Numero valor={m.porReceber} atraso={250} /></div>
+            <div className="acoes" style={{ marginTop: 12 }}>
+              <span className="pill ocre">{m.porReceberQtd} documento{m.porReceberQtd === 1 ? '' : 's'}</span>
+              {m.atrasados > 0 && <span className="pill vermelho"><span className="bola" />{m.atrasados} em atraso</span>}
+            </div>
+          </Link>
         </div>
-        <div>
-          <div className="rotulo">Orçamentos em aberto</div>
-          <div className="medio">{euro(m.orcAbertoValor)}</div>
-          <div className="sub">
-            {m.orcAbertoQtd} enviado(s){m.taxaAceitacao !== null ? ` · ${Math.round(m.taxaAceitacao * 100)}% aceites` : ''}
+
+        {/* ── KPIs ── */}
+        <section className="cartao kpi s3 entra" style={proximo()}>
+          <div className="kpi-topo"><span className="chip-ico escuro"><IcoTendencia /></span><div className="rotulo">Resultado</div></div>
+          <div>
+            <div className="medio"><Numero valor={m.resultado} atraso={200} /></div>
+            <div className="sub" style={{ marginTop: 4 }}>faturado − despesas</div>
           </div>
-        </div>
-        <div>
-          <div className="rotulo">Anuidades</div>
-          <div className="medio">{euro(m.anuidadesAno)}</div>
-          <div className="sub">receita recorrente por ano</div>
-        </div>
-        <div>
-          <div className="rotulo">IVA a entregar</div>
-          <div className="medio">{euro(m.ivaEntregar)}</div>
-          <div className="sub">estimativa · IRS retido {euro(m.irsRetido)}</div>
-        </div>
-      </div>
+          <Spark valores={sparkRes} id="res" />
+        </section>
 
-      <div className="duas">
-        <section className="secao" aria-labelledby="a-receber">
-          <header>
-            <h2 className="rotulo" id="a-receber">A receber</h2>
-            <Link href="/documentos?estado=pendente">Ver todos</Link>
-          </header>
-          <ul className="razao">
-            {m.pendentes.length === 0 && <li className="vazia">Tudo recebido.</li>}
-            {m.pendentes.slice(0, 8).map((d) => {
-              const atraso = emAtraso(d)
-              const dias = -diasAte(d.data)
-              return (
-                <li key={d.id}>
-                  <div style={{ minWidth: 0 }}>
-                    <Link href={`/documentos/${d.id}`} className="t" style={{ display: 'block', textDecoration: 'none' }}>
-                      {d.cliente_id ? nomeCliente.get(d.cliente_id) : 'Sem cliente'}
+        <section className="cartao kpi s3 entra" style={proximo()}>
+          <div className="kpi-topo"><span className="chip-ico ocre"><IcoDespesas /></span><div className="rotulo">Despesas</div></div>
+          <div>
+            <div className="medio"><Numero valor={m.despesas} atraso={250} /></div>
+            <div className="sub" style={{ marginTop: 4 }}>alojamento, domínios, ferramentas</div>
+          </div>
+          <Spark valores={sparkDesp} id="desp" cor="#e8a33d" />
+        </section>
+
+        <section className="cartao kpi s3 entra" style={proximo()}>
+          <div className="kpi-topo"><span className="chip-ico verde"><IcoProjetos /></span><div className="rotulo">Por faturar</div></div>
+          <div>
+            <div className="medio"><Numero valor={m.porFaturar} atraso={300} /></div>
+            <div className="sub" style={{ marginTop: 4 }}>resto dos projetos em curso</div>
+          </div>
+          <div className="barra" style={{ marginTop: 'auto' }}>
+            <span style={{ width: `${m.porFaturar + m.faturado > 0 ? (m.faturado / (m.porFaturar + m.faturado)) * 100 : 0}%`, ['--i' as string]: 3 } as React.CSSProperties} />
+          </div>
+        </section>
+
+        <Link href="/documentos?tipo=orcamento" className="cartao kpi s3 entra" style={proximo()}>
+          <div className="kpi-topo"><span className="chip-ico escuro"><IcoOrcamentos /></span><div className="rotulo">Orçamentos</div><span style={{ marginLeft: 'auto', color: 'var(--tinta-3)' }}><IcoSeta /></span></div>
+          <div>
+            <div className="medio"><Numero valor={m.orcAbertoValor} atraso={350} /></div>
+            <div className="sub" style={{ marginTop: 4 }}>{m.orcAbertoQtd} à espera de resposta</div>
+          </div>
+          <div className="acoes" style={{ marginTop: 'auto' }}>
+            <span className="pill verde">{m.orcAceites} aceite{m.orcAceites === 1 ? '' : 's'}</span>
+            {taxa !== null && <span className="pill">{Math.round(taxa * 100)}% de sucesso</span>}
+          </div>
+        </Link>
+
+        {/* ── A receber ── */}
+        <section className="cartao flex s7 entra" style={proximo()} aria-labelledby="t-receber">
+          <div className="cartao-titulo">
+            <h2 id="t-receber"><span className="chip-ico ocre"><IcoReceber /></span>A receber</h2>
+            <Link href="/documentos?estado=pendente">Ver todos <IcoSeta /></Link>
+          </div>
+          {m.pendentes.length === 0 ? (
+            <div className="vazio-c"><span className="chip-ico verde"><IcoCheck /></span>Está tudo recebido.</div>
+          ) : (
+            <div className="lista">
+              {m.pendentes.slice(0, 6).map((d) => {
+                const atraso = emAtraso(d)
+                const dias = -diasAte(d.data)
+                const nome = d.cliente_id ? nomeCliente.get(d.cliente_id) ?? 'Cliente' : 'Sem cliente'
+                return (
+                  <div key={d.id} className="linha-c">
+                    <span className="avatar-i">{iniciais(nome)}</span>
+                    <Link href={`/documentos/${d.id}`} style={{ minWidth: 0, textDecoration: 'none' }}>
+                      <div className="t">{nome}</div>
+                      <div className="m">{NOME_TIPO[d.tipo]} {d.numero ?? ''} · {dataPt(d.data)}</div>
                     </Link>
-                    <div className="m">
-                      {NOME_TIPO[d.tipo]} {d.numero ?? ''} · {dataPt(d.data)} ·{' '}
-                      <span style={{ color: atraso ? 'var(--vermelho)' : undefined }}>{atraso ? 'em atraso' : `há ${dias} dia(s)`}</span>
-                    </div>
-                  </div>
-                  <div style={{ display: 'grid', gap: 6, justifyItems: 'end' }}>
-                    <span className="v">{euro(d.a_receber)}</span>
-                    <MudarEstado id={d.id} estado="pago" rotulo="Marcar pago" />
-                  </div>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-
-        <section className="secao" aria-labelledby="impostos">
-          <header>
-            <h2 className="rotulo" id="impostos">Impostos {ano} · estimativa</h2>
-          </header>
-          <div className="tabela-wrap" style={{ background: 'transparent', border: 0, borderRadius: 0 }}>
-            <table>
-              <thead>
-                <tr>
-                  <th>Trim.</th>
-                  <th className="n">IVA liq.</th>
-                  <th className="n">IVA ded.</th>
-                  <th className="n">A entregar</th>
-                  <th className="n">IRS retido</th>
-                </tr>
-              </thead>
-              <tbody>
-                {m.trimestres.map((t) => (
-                  <tr key={t.t}>
-                    <td>{t.t}.º</td>
-                    <td className="n">{euro(t.ivaLiq)}</td>
-                    <td className="n">{euro(t.ivaDed)}</td>
-                    <td className="n" style={{ fontWeight: 650 }}>{euro(t.ivaLiq - t.ivaDed)}</td>
-                    <td className="n">{euro(t.irs)}</td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr>
-                  <td>Ano</td>
-                  <td className="n">{euro(m.ivaLiquidado)}</td>
-                  <td className="n">{euro(m.ivaDedutivel)}</td>
-                  <td className="n">{euro(m.ivaEntregar)}</td>
-                  <td className="n">{euro(m.irsRetido)}</td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-          <p className="sub" style={{ marginTop: 10 }}>
-            O IRS retido pelos clientes é imposto já adiantado — abate ao IRS do ano. Confirma sempre os valores com o teu contabilista.
-          </p>
-        </section>
-      </div>
-
-      <div className="duas">
-        <section className="secao" aria-labelledby="projetos">
-          <header>
-            <h2 className="rotulo" id="projetos">Projetos</h2>
-            <Link href="/projetos">Gerir</Link>
-          </header>
-          <ul className="razao">
-            {m.projetos.length === 0 && (
-              <li className="vazia">
-                Ainda sem projetos. <Link href="/projetos">Cria um</Link> com o valor acordado e a anuidade para veres o que falta faturar.
-              </li>
-            )}
-            {m.projetos.slice(0, 8).map((x) => (
-              <li key={x.p.id} style={{ gridTemplateColumns: '1fr auto' }}>
-                <div style={{ minWidth: 0 }}>
-                  <div className="t">{x.p.nome}</div>
-                  <div className="m">
-                    {x.cliente ?? 'Sem cliente'}
-                    {x.p.valor_acordado ? ` · ${euro(x.faturado)} de ${euro(Number(x.p.valor_acordado))}` : ''}
-                    {x.p.anuidade ? ` · anuidade ${euro(Number(x.p.anuidade))}` : ''}
-                  </div>
-                  {x.p.valor_acordado ? (
-                    <div className="barra" aria-label={`${Math.round(x.pct * 100)}% faturado`}>
-                      <span style={{ width: `${x.pct * 100}%` }} />
-                    </div>
-                  ) : null}
-                </div>
-                <div className="v">
-                  {x.falta > 0 ? (
-                    <>
-                      {euro(x.falta)}
-                      <div className="m" style={{ fontWeight: 400 }}>por faturar</div>
-                    </>
-                  ) : x.p.valor_acordado ? (
-                    <span className="estado estado-pago">Faturado</span>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="secao" aria-labelledby="clientes">
-          <header>
-            <h2 className="rotulo" id="clientes">Por cliente · {ano}</h2>
-            <Link href="/clientes">Clientes</Link>
-          </header>
-          <ul className="razao">
-            {m.porCliente.length === 0 && <li className="vazia">Sem faturação em {ano}.</li>}
-            {m.porCliente.map((c) => (
-              <li key={c.id ?? 'sem'}>
-                <div style={{ minWidth: 0 }}>
-                  {c.id ? (
-                    <Link href={`/clientes/${c.id}`} className="t" style={{ display: 'block', textDecoration: 'none' }}>{c.nome}</Link>
-                  ) : (
-                    <div className="t">{c.nome}</div>
-                  )}
-                  <div className="barra">
-                    <span style={{ width: `${m.faturado ? (c.faturado / m.faturado) * 100 : 0}%`, background: 'var(--tinta)' }} />
-                  </div>
-                </div>
-                <div className="v">
-                  {euro(c.faturado)}
-                  {c.pendente > 0 && <div className="m" style={{ color: 'var(--ocre)', fontWeight: 400 }}>{euro(c.pendente)} pendente</div>}
-                </div>
-              </li>
-            ))}
-          </ul>
-          {m.renovacoes.length > 0 && (
-            <>
-              <h3 className="rotulo" style={{ marginTop: 28, paddingBottom: 10, borderBottom: '1px solid var(--tinta)' }}>Renovações próximas</h3>
-              <ul className="razao">
-                {m.renovacoes.map((r) => (
-                  <li key={r.p.id}>
-                    <div>
-                      <div className="t">{r.p.nome}</div>
-                      <div className="m" style={{ color: r.dias < 0 ? 'var(--vermelho)' : undefined }}>
-                        {r.dias < 0 ? `venceu há ${-r.dias} dia(s)` : r.dias === 0 ? 'vence hoje' : `daqui a ${r.dias} dia(s)`} · {dataPt(r.p.proxima_renovacao)}
+                    <div style={{ display: 'grid', gap: 6, justifyItems: 'end' }}>
+                      <span className="v">{euro(d.a_receber)}</span>
+                      <div className="acoes" style={{ justifyContent: 'flex-end' }}>
+                        <span className={`pill ${atraso ? 'vermelho' : ''}`}>{atraso ? 'em atraso' : `há ${dias} dia${dias === 1 ? '' : 's'}`}</span>
+                        <MudarEstado id={d.id} estado="pago" rotulo="Marcar pago" className="btn btn-pequeno btn-escuro" />
                       </div>
                     </div>
-                    <div className="v">{euro(Number(r.p.anuidade))}</div>
-                  </li>
-                ))}
-              </ul>
-            </>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          <div className="rodape-c">
+            <span className="sub">Já recebido este ano</span>
+            <div className="acoes">
+              <span className="pill verde">{euro(m.recebido)}</span>
+              {m.porReceber > 0 && <span className="pill ocre">falta {euro(m.porReceber)}</span>}
+            </div>
+            <div className="barra" style={{ width: '100%' }}><span style={{ width: `${pctRecebido * 100}%` }} /></div>
+          </div>
+        </section>
+
+        {/* ── Impostos ── */}
+        <section className="cartao s5 entra" style={proximo()} aria-labelledby="t-impostos">
+          <div className="cartao-titulo">
+            <h2 id="t-impostos"><span className="chip-ico"><IcoImposto /></span>Impostos {ano}</h2>
+            <span className="pill">estimativa</span>
+          </div>
+          <div className="rotulo">IVA a entregar</div>
+          <div className="grande" style={{ margin: '6px 0 18px' }}><Numero valor={m.ivaEntregar} atraso={300} /></div>
+          <div className="trimestres">
+            {m.trimestres.map((t, k) => {
+              const v = t.ivaLiq - t.ivaDed
+              return (
+                <div key={t.t} className="trim">
+                  <div className="coluna-b">
+                    <span className={v <= 0 ? 'zero' : ''} style={{ height: `${Math.max(6, (Math.max(0, v) / maxTrim) * 100)}%`, ['--i' as string]: k } as React.CSSProperties} />
+                  </div>
+                  <div className="sub">{t.t}.º trim.</div>
+                  <strong>{euro(v)}</strong>
+                </div>
+              )
+            })}
+          </div>
+          <div className="acoes" style={{ marginTop: 16 }}>
+            <span className="pill verde">IRS já retido {euro(m.irsRetido)}</span>
+            <span className="pill">IVA liquidado {euro(m.ivaLiquidado)}</span>
+            {m.ivaDedutivel > 0 && <span className="pill">dedutível {euro(m.ivaDedutivel)}</span>}
+          </div>
+          <p className="sub" style={{ marginTop: 14 }}>O IRS retido pelos clientes abate ao IRS do ano. Confirma sempre com o contabilista.</p>
+        </section>
+
+        {/* ── Projetos ── */}
+        <section className="cartao flex s7 entra" style={proximo()} aria-labelledby="t-projetos">
+          <div className="cartao-titulo">
+            <h2 id="t-projetos"><span className="chip-ico verde"><IcoProjetos /></span>Projetos</h2>
+            <div className="acoes">
+              {m.anuidadesAno > 0 && <span className="pill escuro">{euro(m.anuidadesAno)} / ano em anuidades</span>}
+              <Link href="/projetos">Gerir <IcoSeta /></Link>
+            </div>
+          </div>
+          {m.projetos.length === 0 ? (
+            <div className="vazio-c">Ainda sem projetos. <Link href="/projetos" className="ligacao">Criar o primeiro</Link></div>
+          ) : (
+            <div className="lista">
+              {m.projetos.slice(0, 6).map((x, k) => (
+                <div key={x.p.id} className="linha-c">
+                  <Anel pct={x.p.valor_acordado ? x.pct : 0} tamanho={52} espessura={6} fundo="#e7e4dc" i={k}>
+                    <span style={{ fontSize: 11.5 }}>{x.p.valor_acordado ? `${Math.round(x.pct * 100)}%` : '—'}</span>
+                  </Anel>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="t">{x.p.nome}</div>
+                    <div className="m">{x.cliente ?? 'Sem cliente'}{x.p.valor_acordado ? ` · ${euro(x.faturado)} de ${euro(Number(x.p.valor_acordado))}` : ''}</div>
+                  </div>
+                  <div style={{ display: 'grid', gap: 6, justifyItems: 'end' }}>
+                    {x.falta > 0 ? <span className="v">{euro(x.falta)}</span> : x.p.valor_acordado ? <span className="pill verde"><span className="bola" />Faturado</span> : null}
+                    {x.falta > 0 && <span className="sub">por faturar</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {m.projetos.length > 0 && (
+            <div className="rodape-c">
+              <span className="sub">Faturado do total acordado</span>
+              <span className="pill escuro">{euro(m.projetos.reduce((s, x) => s + x.faturado, 0))} de {euro(m.projetos.reduce((s, x) => s + Number(x.p.valor_acordado ?? 0), 0))}</span>
+              <div className="barra escura" style={{ width: '100%' }}><span style={{ width: `${m.projetos.reduce((s, x) => s + Number(x.p.valor_acordado ?? 0), 0) ? (m.projetos.reduce((s, x) => s + x.faturado, 0) / m.projetos.reduce((s, x) => s + Number(x.p.valor_acordado ?? 0), 0)) * 100 : 0}%` }} /></div>
+            </div>
           )}
         </section>
+
+        {/* ── Clientes + renovações ── */}
+        <div className="coluna s5">
+          <section className="cartao entra" style={proximo()} aria-labelledby="t-clientes">
+            <div className="cartao-titulo">
+              <h2 id="t-clientes">Por cliente</h2>
+              <Link href="/clientes">Clientes <IcoSeta /></Link>
+            </div>
+            {m.porCliente.length === 0 ? (
+              <div className="vazio-c">Sem faturação em {ano}.</div>
+            ) : (
+              <div className="pilha" style={{ gap: 14 }}>
+                {m.porCliente.slice(0, 6).map((c, k) => (
+                  <div key={c.id ?? 'sem'} style={{ display: 'grid', gap: 8 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'baseline' }}>
+                      {c.id ? <Link href={`/clientes/${c.id}`} style={{ fontWeight: 650, textDecoration: 'none', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.nome}</Link> : <span style={{ fontWeight: 650 }}>{c.nome}</span>}
+                      <span className="num" style={{ fontWeight: 750, whiteSpace: 'nowrap' }}>{euro(c.faturado)}</span>
+                    </div>
+                    <div className={`barra ${k === 0 ? '' : 'escura'}`}>
+                      <span style={{ width: `${m.faturado ? (c.faturado / m.faturado) * 100 : 0}%`, ['--i' as string]: k } as React.CSSProperties} />
+                    </div>
+                    {c.pendente > 0 && <span className="sub" style={{ color: 'var(--ocre)' }}>{euro(c.pendente)} por receber</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {m.renovacoes.length > 0 && (
+            <section className="cartao entra" style={proximo()} aria-labelledby="t-renov">
+              <div className="cartao-titulo">
+                <h2 id="t-renov"><span className="chip-ico escuro"><IcoRenovar /></span>Renovações</h2>
+              </div>
+              <div className="lista">
+                {m.renovacoes.map((r) => (
+                  <div key={r.p.id} className="linha-c" style={{ gridTemplateColumns: 'minmax(0,1fr) auto' }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="t">{r.p.nome}</div>
+                      <div className="m">{dataPt(r.p.proxima_renovacao)}</div>
+                    </div>
+                    <div style={{ display: 'grid', gap: 6, justifyItems: 'end' }}>
+                      <span className="v">{euro(Number(r.p.anuidade))}</span>
+                      <span className={`pill ${r.dias < 0 ? 'vermelho' : r.dias <= 15 ? 'ocre' : ''}`}>
+                        {r.dias < 0 ? `venceu há ${-r.dias} d` : r.dias === 0 ? 'hoje' : `daqui a ${r.dias} d`}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
       </div>
     </>
   )

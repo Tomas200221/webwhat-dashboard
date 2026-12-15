@@ -10,7 +10,7 @@ export default function ApagarCliente({ id }: { id: string }) {
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       <button
         className="btn btn-perigo btn-pequeno"
-        style={{ justifySelf: 'start' }}
+        style={{ justifySelf: 'start' }} type="button"
         disabled={pendente}
         onClick={() => {
           if (!confirm('Apagar este cliente? Os documentos ficam, mas sem cliente associado.')) return

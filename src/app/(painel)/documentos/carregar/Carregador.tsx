@@ -10,6 +10,7 @@ import { supabaseBrowser } from '@/lib/supabase/cliente'
 import { descartarFicheiro, guardarDocumento } from '@/app/acoes'
 import FormDocumento, { faltas, type Valores } from '@/components/FormDocumento'
 import { paraInput, valoresDeExtracao } from '@/components/valores'
+import { IcoCarregar } from '@/components/Icones'
 import type { Cliente, Projeto, ResultadoExtracao } from '@/lib/tipos'
 
 type Fase = 'a-enviar' | 'a-ler' | 'rever' | 'a-guardar' | 'guardado' | 'erro'
@@ -145,9 +146,7 @@ export default function Carregador({ clientes, projetos }: { clientes: Cliente[]
             e.target.value = ''
           }}
         />
-        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-          <path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M4 15v3a3 3 0 003 3h10a3 3 0 003-3v-3" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <span className="chip-ico verde"><IcoCarregar /></span>
         <strong>Larga aqui notas de pagamento, faturas, orçamentos ou despesas</strong>
         <span>PDF ou fotografia · vários de uma vez · até 15 MB cada</span>
       </label>
@@ -161,7 +160,7 @@ export default function Carregador({ clientes, projetos }: { clientes: Cliente[]
       )}
 
       {itens.map((item) => (
-        <article key={item.chave} className="cartao-rev" aria-busy={item.fase === 'a-enviar' || item.fase === 'a-ler' || item.fase === 'a-guardar'}>
+        <article key={item.chave} className="cartao-rev entra" aria-busy={item.fase === 'a-enviar' || item.fase === 'a-ler' || item.fase === 'a-guardar'}>
           <header>
             <div>
               <div className="t">{item.nome}</div>
@@ -170,8 +169,8 @@ export default function Carregador({ clientes, projetos }: { clientes: Cliente[]
                 {item.fase === 'a-ler' && 'A ler o documento…'}
                 {item.fase === 'rever' && (item.resultado?.metodo === 'ia' ? 'Lido com IA — confirma os valores' : item.resultado?.metodo === 'texto' ? 'Lido automaticamente — confirma os valores' : 'Não consegui ler — preenche à mão')}
                 {item.fase === 'a-guardar' && 'A guardar…'}
-                {item.fase === 'guardado' && <span className="estado estado-pago">Guardado</span>}
-                {item.fase === 'erro' && <span className="estado estado-atraso">Erro</span>}
+                {item.fase === 'guardado' && <span className="pill verde"><span className="bola" />Guardado</span>}
+                {item.fase === 'erro' && <span className="pill vermelho"><span className="bola" />Erro</span>}
               </div>
             </div>
             <div className="acoes">
